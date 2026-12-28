@@ -10,15 +10,22 @@ Build an offline-first monitoring application for a LoRa mesh network. The appli
 
 ## Confirmed decisions
 
-### Hardware and connection
-- Target hardware family: ESP32.
-- Initial device families to account for: LilyGO T-Beam and Heltec.
-- Phone connection: Bluetooth Low Energy (BLE).
-- Firmware/protocol direction: MeshCom over BLE.
-- Keep hardware-specific communication behind adapters so additional ESP32 boards can be added without rewriting application logic.
+### Current hardware
+- Primary physical test device: the user's Heltec V4.
+- The current setup includes an external LoRa antenna and a GPS module.
+- Do not treat T-Beam as the current test device. Other boards may be considered later, after the primary setup is working.
+- Verify the exact board revision, GPS interface, firmware build, and available connection services before implementing hardware-specific behavior.
+
+### Protocol strategy
+- **MeshCore is the first implementation priority**, because it is currently the network from which the user receives more activity.
+- **Meshtastic remains a planned protocol target** and must not be excluded from the architecture or roadmap.
+- MeshCore and Meshtastic are distinct protocol/firmware ecosystems. Do not assume their packet formats, BLE services, configuration flows, or device behavior are interchangeable.
+- Implement separate protocol adapters/parsers over a shared normalized domain model.
+- Keep the device/transport layer separate from protocol-specific parsing so connection handling and protocol support can evolve independently.
+- Confirm the actual Heltec V4 firmware connection mode and BLE capabilities on the physical device before locking the transport implementation.
 
 ### Application
-- Android-first application using Capacitor with a native BLE integration.
+- Android-first application direction using Capacitor; native BLE integration is a candidate, subject to verification against the actual firmware/device connection capabilities.
 - Offline-first: local database is the primary source of truth.
 - No user accounts required for core operation.
 - Keep protocol parsing separate from UI and persistence.
@@ -26,6 +33,7 @@ Build an offline-first monitoring application for a LoRa mesh network. The appli
 ### Data and privacy
 - User chooses whether information remains local or is published publicly.
 - Private node identifiers, precise locations, and raw logs stay local by default.
+- GPS coordinates and location history are sensitive operational data: never publish them by default.
 - Public sharing must be opt-in and limited to anonymized or aggregated data.
 - The application must remain useful without internet access.
 
@@ -35,38 +43,45 @@ Build an offline-first monitoring application for a LoRa mesh network. The appli
 2. Link quality: RSSI and SNR where available from the protocol/device.
 3. Event and message history with local retention.
 4. Network statistics and trends.
-5. Coverage map based on available location data, with privacy controls.
+5. Coverage map based on available GPS/location data, with privacy controls.
 6. Explicit local/public sharing settings.
+7. Protocol selection/status, initially focused on MeshCore with Meshtastic support planned.
 
 These are product goals, not a claim that the features are already implemented.
 
 ## Architecture direction
 
-- **BLE transport layer:** connect, reconnect, discover services/characteristics, exchange data.
-- **Device adapters:** board-specific capabilities and BLE details for T-Beam, Heltec, and future devices.
-- **Protocol layer:** MeshCom framing, parsing, validation, and normalized domain events.
-- **Domain layer:** nodes, observations, link metrics, events, and privacy classification.
+- **Device/transport layer:** connection lifecycle and transport capabilities supported by the actual firmware/device (BLE is a candidate, not yet hardware-verified).
+- **Hardware profile:** Heltec V4 capabilities, GPS source/interface, radio metadata, and firmware/device identification.
+- **Protocol adapters:** separate MeshCore and Meshtastic implementations.
+- **Protocol layer:** protocol-specific framing, parsing, validation, and conversion into normalized domain events.
+- **Domain layer:** nodes, observations, link metrics, events, location samples, and privacy classification.
 - **Storage layer:** local-first database and migrations.
 - **Application/UI layer:** dashboards, node details, history, statistics, map, and settings.
 - **Publication layer:** optional export/synchronization of approved anonymized or aggregated data only.
 
-Avoid coupling the UI directly to BLE characteristics or raw MeshCom packets.
+Avoid coupling the UI directly to transport characteristics or raw protocol packets. Do not force MeshCore and Meshtastic into a falsely identical feature set; represent protocol-specific capabilities explicitly.
 
 ## Milestone 0.1 — architecture
 
-- [x] Record confirmed hardware, connectivity, protocol direction, and privacy principles.
+- [x] Record the current Heltec V4 test hardware and its external antenna/GPS setup.
+- [x] Set MeshCore as the first protocol priority while retaining Meshtastic in scope.
+- [x] Define separate protocol adapters and a shared normalized domain model as the architectural direction.
+- [ ] Verify exact Heltec V4 revision, firmware version/build, and available connection modes.
+- [ ] Verify how GPS data is exposed by the current hardware/firmware.
 - [ ] Define normalized data model and retention rules.
-- [ ] Define BLE adapter contract and protocol parser boundaries.
+- [ ] Define transport and protocol adapter contracts.
 - [ ] Define privacy/publication rules in testable form.
 - [ ] Review documentation in a Draft Pull Request.
 
 ## Next milestones (proposed)
 
-- **0.2 — technical proof of concept:** BLE connection and safe capture/inspection of MeshCom data from supported hardware.
-- **0.3 — core data pipeline:** parser, normalized node observations, local persistence.
+- **0.2 — hardware/transport proof of concept:** connect to the actual Heltec V4 using the connection mode exposed by the installed firmware; document captured capabilities and sample data safely.
+- **0.3 — MeshCore data pipeline:** implement and test the MeshCore adapter, normalized node observations, and local persistence.
 - **0.4 — first usable monitor:** node list, details, RSSI/SNR, last-seen and event history.
-- **0.5 — analysis:** statistics, trends and map/coverage view.
-- **0.6 — controlled sharing:** opt-in anonymized/aggregated publication.
+- **0.5 — Meshtastic compatibility foundation:** implement a separate adapter and verify it independently on compatible firmware/device setup.
+- **0.6 — analysis:** statistics, trends and map/coverage view using GPS/location data with privacy controls.
+- **0.7 — controlled sharing:** opt-in anonymized/aggregated publication.
 
 Milestones may be refined after the hardware/protocol proof of concept.
 
@@ -74,10 +89,10 @@ Milestones may be refined after the hardware/protocol proof of concept.
 
 - Work on feature branches and submit Pull Requests for review.
 - Do not merge a Pull Request without the project owner's explicit approval.
-- Do not publish private identifiers, exact private locations, or raw logs by default.
-- Do not claim compatibility with a board or firmware until tested on real hardware.
+- Do not publish private identifiers, exact private locations, GPS traces, or raw logs by default.
+- Do not claim compatibility with a board, firmware, protocol, or transport until tested on real hardware.
 - Keep documentation and this context file updated as decisions change.
 
 ## Current repository state
 
-The repository is public. This branch contains the initial architecture documentation. No application implementation or hardware compatibility has been verified yet.
+The repository is public. This branch contains architecture documentation. No application implementation or hardware compatibility has been verified yet.
